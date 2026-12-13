@@ -107,6 +107,12 @@ public class WaveSpawner : MonoBehaviour
 
     private IEnumerator SpawnWaves()
     {
+        // 等玩家在主菜单点"开始游戏"再出兵
+        while (UIManager.Instance != null && !UIManager.Instance.GameStarted)
+        {
+            yield return null;
+        }
+
         for (int w = 0; w < waves.Length; w++)
         {
             if (GameManager.Instance != null)

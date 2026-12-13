@@ -99,6 +99,8 @@ public class EnemyHealth : MonoBehaviour
             GameManager.Instance.AddEnergy(rewardEnergy);
         }
 
+        AudioManager.PlayDeath();
+
         PoolManager.Recycle(gameObject);
     }
 

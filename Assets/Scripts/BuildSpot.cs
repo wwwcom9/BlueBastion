@@ -38,12 +38,41 @@ public class BuildSpot : MonoBehaviour
     private Tower currentTower;
     private bool isHovering;
 
+    private Color targetColor;
+    private Color currentColor;
+
     public bool HasTower => currentTower != null;
 
     private void Awake()
     {
         sr = GetComponent<SpriteRenderer>();
-        if (sr != null) sr.color = emptyColor;
+        currentColor = emptyColor;
+        targetColor = emptyColor;
+        if (sr != null) sr.color = currentColor;
+    }
+
+    /// <summary>颜色平滑过渡：悬停是逐渐变亮，移开是逐渐加深。</summary>
+    private void Update()
+    {
+        if (sr == null) return;
+
+        // 鼠标停在空位上时切换塔型，预览色要立刻跟上
+        if (isHovering && !HasTower)
+        {
+            targetColor = GetPreviewColor();
+        }
+
+        if (currentColor != targetColor)
+        {
+            currentColor = Color.Lerp(currentColor, targetColor, Time.unscaledDeltaTime * 9f);
+
+            if ((currentColor - targetColor).sqrMagnitude < 0.0004f)
+            {
+                currentColor = targetColor;
+            }
+
+            sr.color = currentColor;
+        }
     }
 
     private void OnMouseEnter()
@@ -53,11 +82,11 @@ public class BuildSpot : MonoBehaviour
         if (HasTower)
         {
             if (currentTower != null) currentTower.SetUpgradePreview(true);
-            if (sr != null) sr.color = occupiedHoverColor;
+            targetColor = GetOccupiedHoverColor();
             return;
         }
 
-        if (sr != null) sr.color = hoverColor;
+        targetColor = GetPreviewColor();
     }
 
     private void OnMouseExit()
@@ -67,16 +96,66 @@ public class BuildSpot : MonoBehaviour
         if (HasTower)
         {
             if (currentTower != null) currentTower.SetUpgradePreview(false);
-            if (sr != null) sr.color = occupiedColor;
+            targetColor = GetOccupiedColor();
             return;
         }
 
-        if (sr != null) sr.color = emptyColor;
+        targetColor = emptyColor;
+    }
+
+    /// <summary>当前选中塔型的代表色。</summary>
+    private Color GetSpecColor()
+    {
+        TowerSpec spec = BuildManager.Instance != null ? BuildManager.Instance.CurrentSpec : null;
+        if (spec == null) return hoverColor;
+
+        Color c = spec.color1;
+        c.a = 0.85f;
+        return c;
+    }
+
+    /// <summary>空位悬停：用"即将建造的塔"的颜色提亮一档当预览。</summary>
+    private Color GetPreviewColor()
+    {
+        Color c = Color.Lerp(GetSpecColor(), Color.white, 0.35f);
+        c.a = 0.9f;
+        return c;
+    }
+
+    /// <summary>已建塔的常驻颜色：等级越高，颜色越深越实。</summary>
+    private Color GetOccupiedColor()
+    {
+        if (currentTower == null) return occupiedColor;
+
+        int lv = Mathf.Max(1, currentTower.Level);
+        Color c = currentTower.GetLevelColor();
+
+        float depth = 0.45f + 0.12f * (lv - 1);
+        c = Color.Lerp(c, Color.black, Mathf.Clamp01(depth));
+        c.a = 0.45f + 0.15f * (lv - 1);
+        return c;
+    }
+
+    /// <summary>已建塔悬停：同色提亮，表示"这里可以升级"。</summary>
+    private Color GetOccupiedHoverColor()
+    {
+        if (currentTower == null) return occupiedHoverColor;
+
+        Color c = Color.Lerp(currentTower.GetLevelColor(), Color.white, 0.25f);
+        c.a = 0.8f;
+        return c;
     }
 
     private void OnMouseDown()
     {
         if (GameManager.Instance == null) return;
+
+        // 鼠标正压在 UI 按钮上时，不要穿透到地图上建造
+        if (UnityEngine.EventSystems.EventSystem.current != null &&
+            UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject())
+        {
+            return;
+        }
 
         if (HasTower)
         {
@@ -116,7 +195,9 @@ public class BuildSpot : MonoBehaviour
             currentTower.ApplySpec(spec);
         }
 
-        if (sr != null) sr.color = occupiedColor;
+        targetColor = GetOccupiedColor();
+
+        AudioManager.PlayBuild();
 
         string towerName = spec != null ? spec.displayName : "Tower";
         Debug.Log("建造 " + towerName + "，花费 " + cost + "，剩余 " + GameManager.Instance.Energy);
@@ -143,11 +224,17 @@ public class BuildSpot : MonoBehaviour
 
         currentTower.Upgrade();
 
-        // 鼠标还停在格子上时，立刻按新等级重新预览
+        AudioManager.PlayUpgrade();
+
+        // 升级后格子颜色跟着加深，鼠标还停着就用悬停色
         if (isHovering)
         {
             currentTower.SetUpgradePreview(true);
-            if (sr != null) sr.color = occupiedHoverColor;
+            targetColor = GetOccupiedHoverColor();
+        }
+        else
+        {
+            targetColor = GetOccupiedColor();
         }
 
         Debug.Log("升级到 " + currentTower.Level + " 级，花费 " + cost + "，剩余 " + GameManager.Instance.Energy);
@@ -157,9 +244,12 @@ public class BuildSpot : MonoBehaviour
     {
         if (sr == null) yield break;
 
-        Color before = HasTower ? occupiedColor : emptyColor;
+        targetColor = errorColor;
+        currentColor = errorColor;
         sr.color = errorColor;
+
         yield return new WaitForSeconds(0.3f);
-        sr.color = before;
+
+        targetColor = HasTower ? GetOccupiedColor() : emptyColor;
     }
 }

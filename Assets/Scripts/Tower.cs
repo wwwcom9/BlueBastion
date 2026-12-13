@@ -67,6 +67,7 @@ public class Tower : MonoBehaviour
     private void Awake()
     {
         sr = GetComponent<SpriteRenderer>();
+        BuildLevelPips();
         ApplyVisual();
     }
 
@@ -126,7 +127,7 @@ public class Tower : MonoBehaviour
         ApplyVisual();
     }
 
-    private Color GetLevelColor()
+    public Color GetLevelColor()
     {
         if (levelColors == null || levelColors.Length == 0) return Color.white;
         int i = Mathf.Clamp(Level - 1, 0, levelColors.Length - 1);
@@ -150,6 +151,69 @@ public class Tower : MonoBehaviour
 
         float s = Mathf.Pow(scaleGrowth, Level - 1);
         transform.localScale = new Vector3(s, s, 1f);
+
+        RefreshLevelPips();
+    }
+
+    // ---------- 塔顶的等级指示（三个小方块，亮起几个就是几级） ----------
+
+    private static Sprite pipSprite;
+
+    private SpriteRenderer[] levelPips;
+
+    private void BuildLevelPips()
+    {
+        int count = Mathf.Max(1, maxLevel);
+        levelPips = new SpriteRenderer[count];
+
+        for (int i = 0; i < count; i++)
+        {
+            GameObject go = new GameObject("LevelPip" + i);
+            go.transform.SetParent(transform, false);
+
+            float x = (i - (count - 1) * 0.5f) * 0.20f;
+            go.transform.localPosition = new Vector3(x, 0.48f, 0f);
+            go.transform.localScale = Vector3.one * 0.13f;
+
+            SpriteRenderer r = go.AddComponent<SpriteRenderer>();
+            r.sprite = GetPipSprite();
+            r.sortingOrder = 15;
+
+            levelPips[i] = r;
+        }
+    }
+
+    private void RefreshLevelPips()
+    {
+        if (levelPips == null) return;
+
+        Color lit = Color.Lerp(GetLevelColor(), Color.white, 0.35f);
+
+        for (int i = 0; i < levelPips.Length; i++)
+        {
+            if (levelPips[i] == null) continue;
+
+            // 已拥有的是亮的，还没解锁的几乎透明
+            levelPips[i].color = (i < Level) ? lit : new Color(1f, 1f, 1f, 0.12f);
+        }
+    }
+
+    private static Sprite GetPipSprite()
+    {
+        if (pipSprite != null) return pipSprite;
+
+        Texture2D tex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+        for (int y = 0; y < 4; y++)
+        {
+            for (int x = 0; x < 4; x++)
+            {
+                tex.SetPixel(x, y, Color.white);
+            }
+        }
+        tex.Apply();
+
+        pipSprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
+        return pipSprite;
     }
 
     private EnemyHealth FindTarget()
@@ -189,6 +253,9 @@ public class Tower : MonoBehaviour
         }
 
         if (b == null) return;
+
+        AudioManager.PlayAttack();
+
         b.SetTarget(target.transform, damage);
         // 特效颜色跟随塔的等级色，并稍微提亮，暗背景下更明显
         Color effectTint = Color.Lerp(GetLevelColor(), Color.white, 0.25f);

@@ -106,24 +106,10 @@ public class BuildManager : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Alpha3) && specs.Length > 2) SelectedIndex = 2;
     }
 
-    // 临时调试 HUD：显示当前选中的塔型。正式 UI 做好后删掉。
-    private void OnGUI()
+    /// <summary>供 UI 按钮调用，切换当前选中的塔型。</summary>
+    public void Select(int index)
     {
         if (specs == null || specs.Length == 0) return;
-
-        if (style == null)
-        {
-            style = new GUIStyle(GUI.skin.label);
-            style.fontSize = 18;
-        }
-
-        string line = "";
-        for (int i = 0; i < specs.Length; i++)
-        {
-            string mark = (i == SelectedIndex) ? ">> " : "      ";
-            line += $"{mark}[{i + 1}] {specs[i].displayName} ({specs[i].cost})     ";
-        }
-
-        GUI.Label(new Rect(12f, 78f, 1300f, 28f), line, style);
+        SelectedIndex = Mathf.Clamp(index, 0, specs.Length - 1);
     }
 }

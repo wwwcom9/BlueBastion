@@ -50,6 +50,11 @@ public class GameManager : MonoBehaviour
 
         Energy = startEnergy;
         BaseHealth = maxBaseHealth;
+
+        // 自动补齐全局管理器，不用在 Inspector 里手动挂
+        if (PoolManager.Instance == null) gameObject.AddComponent<PoolManager>();
+        if (AudioManager.Instance == null) gameObject.AddComponent<AudioManager>();
+        if (UIManager.Instance == null) gameObject.AddComponent<UIManager>();
     }
 
     /// <summary>击杀敌人、通关奖励时加能量。</summary>
@@ -81,6 +86,7 @@ public class GameManager : MonoBehaviour
             IsGameOver = true;
             Debug.Log("基地被摧毁，游戏失败");
             StopGameplay();
+            if (UIManager.Instance != null) UIManager.Instance.ShowResult(false);
         }
     }
 
@@ -91,6 +97,7 @@ public class GameManager : MonoBehaviour
         IsWin = true;
         Debug.Log("防守成功，游戏胜利");
         StopGameplay();
+        if (UIManager.Instance != null) UIManager.Instance.ShowResult(true);
     }
 
     /// <summary>
@@ -101,22 +108,5 @@ public class GameManager : MonoBehaviour
     private void StopGameplay()
     {
         Time.timeScale = 0f;
-    }
-
-    // 临时调试面板：正式 UI 做好后会替换掉。
-    // 注意用英文，因为 Unity 默认字体不含中文字形。
-    private void OnGUI()
-    {
-        if (hudStyle == null)
-        {
-            hudStyle = new GUIStyle(GUI.skin.label) { fontSize = 22 };
-        }
-
-        int alive = FindObjectsOfType<EnemyHealth>().Length;
-        GUI.Label(new Rect(12, 10, 900, 30),
-            $"HP {BaseHealth}/{maxBaseHealth}    Energy {Energy}    Wave {CurrentWave}/{TotalWaves}    Enemies {alive}", hudStyle);
-
-        if (IsGameOver) GUI.Label(new Rect(12, 46, 800, 30), "GAME OVER", hudStyle);
-        if (IsWin) GUI.Label(new Rect(12, 46, 800, 30), "VICTORY", hudStyle);
     }
 }

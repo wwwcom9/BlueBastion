@@ -28,24 +28,18 @@ public class PoolManager : MonoBehaviour
     private readonly Dictionary<GameObject, Queue<GameObject>> pools =
         new Dictionary<GameObject, Queue<GameObject>>();
 
-    private GUIStyle hudStyle;
-
-    // 调试用：显示池里各预制体空闲对象数量，证明对象池真的在工作
-    private void OnGUI()
+    /// <summary>给 UI 用：返回池里空闲对象的总数，证明对象池在工作。</summary>
+    public int IdleCount
     {
-        if (hudStyle == null)
+        get
         {
-            hudStyle = new GUIStyle(GUI.skin.label) { fontSize = 16 };
+            int total = 0;
+            foreach (KeyValuePair<GameObject, Queue<GameObject>> kv in pools)
+            {
+                total += kv.Value.Count;
+            }
+            return total;
         }
-
-        string text = "Pool idle: ";
-        foreach (KeyValuePair<GameObject, Queue<GameObject>> kv in pools)
-        {
-            if (kv.Key == null) continue;
-            text += kv.Key.name + " x" + kv.Value.Count + "    ";
-        }
-
-        GUI.Label(new Rect(12f, 108f, 1300f, 24f), text, hudStyle);
     }
 
     private void Awake()
