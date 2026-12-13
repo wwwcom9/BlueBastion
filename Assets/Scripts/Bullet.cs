@@ -7,7 +7,7 @@ using UnityEngine;
 ///   范围减速 —— 命中点周围 slowRadius 内的敌人全部变慢
 /// 两者可以同时存在，也可以只有其中一个。
 /// </summary>
-public class Bullet : MonoBehaviour
+public class Bullet : MonoBehaviour, IPoolable
 {
     [Header("飞行速度")]
     public float speed = 10f;
@@ -56,11 +56,25 @@ public class Bullet : MonoBehaviour
         effectColor = color;
     }
 
+    /// <summary>对象池取出时重置状态（位置和参数由塔紧接着设置）。</summary>
+    public void OnSpawned()
+    {
+        target = null;
+        targetHealth = null;
+    }
+
+    public void OnDespawned()
+    {
+        target = null;
+        targetHealth = null;
+    }
+
     private void Update()
     {
-        if (target == null)
+        // 目标被销毁或已被收回对象池，子弹自己也回收
+        if (target == null || !target.gameObject.activeInHierarchy)
         {
-            Destroy(gameObject);
+            PoolManager.Recycle(gameObject);
             return;
         }
 
@@ -72,7 +86,7 @@ public class Bullet : MonoBehaviour
         if (Vector2.Distance(transform.position, target.position) < 0.1f)
         {
             Hit(target.position);
-            Destroy(gameObject);
+            PoolManager.Recycle(gameObject);
         }
     }
 

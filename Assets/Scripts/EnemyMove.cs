@@ -5,7 +5,7 @@ using UnityEngine;
 /// 让物体沿着一串路点依次移动，走到最后一个点后抵达基地。
 /// 支持"被减速"：冻结力场命中后会变慢一段时间，并且身体染成冰蓝色。
 /// </summary>
-public class EnemyMove : MonoBehaviour
+public class EnemyMove : MonoBehaviour, IPoolable
 {
     [Header("路径点：按顺序把空物体拖进来")]
     public List<Transform> waypoints = new List<Transform>();
@@ -59,6 +59,28 @@ public class EnemyMove : MonoBehaviour
         if (sr != null) sr.color = slowTint;
     }
 
+    /// <summary>由 EnemyHealth.ApplySpec 调用：池化复用时会换一种敌人，本色也跟着换。</summary>
+    public void SetBaseColor(Color c)
+    {
+        baseColor = c;
+        if (slowTimer <= 0f && sr != null) sr.color = c;
+    }
+
+    /// <summary>从对象池取出时，把移动与减速状态全部归零。</summary>
+    public void OnSpawned()
+    {
+        currentIndex = 0;
+        slowTimer = 0f;
+        slowFactor = 1f;
+        if (sr != null) sr.color = baseColor;
+    }
+
+    public void OnDespawned()
+    {
+        slowTimer = 0f;
+        slowFactor = 1f;
+    }
+
     private void Update()
     {
         if (waypoints == null || waypoints.Count == 0) return;
@@ -96,7 +118,8 @@ public class EnemyMove : MonoBehaviour
                     GameManager.Instance.EnemyLeaked();
                 }
 
-                Destroy(gameObject);
+                // 不销毁，回收进对象池，下次复用
+                PoolManager.Recycle(gameObject);
                 return;
             }
         }

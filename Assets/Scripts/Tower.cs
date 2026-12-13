@@ -176,7 +176,19 @@ public class Tower : MonoBehaviour
     {
         if (bulletPrefab == null) return;
 
-        Bullet b = Instantiate(bulletPrefab, transform.position, Quaternion.identity);
+        Bullet b;
+
+        if (PoolManager.Instance != null)
+        {
+            GameObject go = PoolManager.Instance.Spawn(bulletPrefab.gameObject, transform.position, Quaternion.identity);
+            b = go != null ? go.GetComponent<Bullet>() : null;
+        }
+        else
+        {
+            b = Instantiate(bulletPrefab, transform.position, Quaternion.identity);
+        }
+
+        if (b == null) return;
         b.SetTarget(target.transform, damage);
         // 特效颜色跟随塔的等级色，并稍微提亮，暗背景下更明显
         Color effectTint = Color.Lerp(GetLevelColor(), Color.white, 0.25f);

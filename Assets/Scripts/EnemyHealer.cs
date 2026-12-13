@@ -3,9 +3,9 @@ using UnityEngine;
 /// <summary>
 /// 修复体：脚下有常驻的环绕光圈表示治疗范围，
 /// 每隔一段时间给范围内的敌人回血，回血时光圈会亮一下。
-/// 只挂在"修复体"这一种敌人身上，由 WaveSpawner 按需添加。
+/// 池化复用时通过 OnEnable / OnDisable 重新创建和清理光圈。
 /// </summary>
-public class EnemyHealer : MonoBehaviour
+public class EnemyHealer : MonoBehaviour, IPoolable
 {
     [Header("每隔几秒治疗一次")]
     public float healInterval = 2f;
@@ -22,9 +22,35 @@ public class EnemyHealer : MonoBehaviour
     private float timer;
     private AuraRing aura;
 
-    private void Start()
+    private void OnEnable()
     {
-        aura = AuraRing.Create(transform, healRadius, effectColor, 0.3f);
+        timer = 0f;
+        CreateAura();
+    }
+
+    private void OnDisable()
+    {
+        DestroyAura();
+    }
+
+    /// <summary>由波次生成器调用，设置成一个新的修复体。</summary>
+    public void Configure(float amount, float interval, float radius)
+    {
+        healAmount = amount;
+        healInterval = interval;
+        healRadius = radius;
+        timer = 0f;
+        CreateAura();
+    }
+
+    public void OnSpawned()
+    {
+        timer = 0f;
+    }
+
+    public void OnDespawned()
+    {
+        timer = 0f;
     }
 
     private void Update()
@@ -55,6 +81,21 @@ public class EnemyHealer : MonoBehaviour
 
         // 只有真的治到了才亮，避免满血时也闪
         if (healedAny && aura != null) aura.Pulse();
+    }
+
+    private void CreateAura()
+    {
+        DestroyAura();
+
+        if (!isActiveAndEnabled) return;
+        aura = AuraRing.Create(transform, healRadius, effectColor, 0.3f);
+    }
+
+    private void DestroyAura()
+    {
+        if (aura == null) return;
+        Destroy(aura.gameObject);
+        aura = null;
     }
 
     private void OnDrawGizmosSelected()

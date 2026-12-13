@@ -58,12 +58,20 @@ public class EnemyHealth : MonoBehaviour
         if (sr != null) sr.color = spec.color;
 
         transform.localScale = Vector3.one * spec.size;
+
+        EnemyMove move = GetComponent<EnemyMove>();
+        if (move != null) move.SetBaseColor(spec.color);
+
+        // 池化复用时，血量和护盾也要重置
+        currentHealth = maxHealth;
+        currentShield = maxShield;
     }
 
     /// <summary>受到伤害。先扣护盾，溢出部分才扣血。</summary>
     public void TakeDamage(float amount)
     {
         if (IsDead || amount <= 0f) return;
+        if (!gameObject.activeInHierarchy) return; // 已收回对象池
 
         float remain = amount;
 
@@ -91,13 +99,14 @@ public class EnemyHealth : MonoBehaviour
             GameManager.Instance.AddEnergy(rewardEnergy);
         }
 
-        Destroy(gameObject);
+        PoolManager.Recycle(gameObject);
     }
 
     /// <summary>被修复体治疗。已满血或已死亡返回 false。</summary>
     public bool Heal(float amount)
     {
         if (IsDead || amount <= 0f) return false;
+        if (!gameObject.activeInHierarchy) return false;
         if (currentHealth >= maxHealth) return false;
 
         currentHealth = Mathf.Min(maxHealth, currentHealth + amount);

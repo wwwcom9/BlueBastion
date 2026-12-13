@@ -143,25 +143,46 @@ public class WaveSpawner : MonoBehaviour
     {
         if (enemyPrefab == null || waypoints.Count == 0) return;
 
-        EnemyMove enemy = Instantiate(enemyPrefab, waypoints[0].position, Quaternion.identity);
-        enemy.waypoints = waypoints;
-
         EnemySpec spec = specs[Mathf.Clamp(typeIndex, 0, specs.Length - 1)];
+        Vector3 spawnPos = waypoints[0].position;
+
+        GameObject go;
+
+        if (PoolManager.Instance != null)
+        {
+            go = PoolManager.Instance.Spawn(enemyPrefab.gameObject, spawnPos, Quaternion.identity);
+        }
+        else
+        {
+            go = Instantiate(enemyPrefab.gameObject, spawnPos, Quaternion.identity);
+        }
+
+        if (go == null) return;
+
+        EnemyMove enemy = go.GetComponent<EnemyMove>();
+        if (enemy == null) return;
+
+        enemy.waypoints = waypoints;
         enemy.speed = spec.speed;
 
-        EnemyHealth health = enemy.GetComponent<EnemyHealth>();
+        EnemyHealth health = go.GetComponent<EnemyHealth>();
         if (health != null)
         {
             health.ApplySpec(spec);
         }
 
-        // 修复体额外挂一个治疗组件（其他敌人不需要）
+        // 修复体复用同一个组件，用 enabled 开关切换，避免反复 AddComponent
+        EnemyHealer healer = go.GetComponent<EnemyHealer>();
+
         if (spec.healAmount > 0f)
         {
-            EnemyHealer healer = enemy.gameObject.AddComponent<EnemyHealer>();
-            healer.healAmount = spec.healAmount;
-            healer.healInterval = spec.healInterval;
-            healer.healRadius = spec.healRadius;
+            if (healer == null) healer = go.AddComponent<EnemyHealer>();
+            healer.enabled = true;
+            healer.Configure(spec.healAmount, spec.healInterval, spec.healRadius);
+        }
+        else if (healer != null)
+        {
+            healer.enabled = false;
         }
     }
 }
