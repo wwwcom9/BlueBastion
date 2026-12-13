@@ -66,7 +66,13 @@ public class BuildSpot : MonoBehaviour
         {
             currentColor = Color.Lerp(currentColor, targetColor, Time.unscaledDeltaTime * 9f);
 
-            if ((currentColor - targetColor).sqrMagnitude < 0.0004f)
+            // 各通道都足够接近时直接吸附，避免无限逼近
+            float diff = Mathf.Abs(currentColor.r - targetColor.r)
+                       + Mathf.Abs(currentColor.g - targetColor.g)
+                       + Mathf.Abs(currentColor.b - targetColor.b)
+                       + Mathf.Abs(currentColor.a - targetColor.a);
+
+            if (diff < 0.02f)
             {
                 currentColor = targetColor;
             }
